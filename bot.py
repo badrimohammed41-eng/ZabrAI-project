@@ -1,57 +1,31 @@
-import telebot
 import os
+import telebot
 import google.generativeai as genai
-import yt_dlp
-import time
 
-# إعدادات المفاتيح (سيتم جلبها من النظام للأمان)
+# جلب المتغيرات مع التأكد من وجودها
 BOT_TOKEN = os.environ.get('BOT_TOKEN')
 GEMINI_KEY = os.environ.get('GEMINI_KEY')
 
-bot = telebot.TeleBot(BOT_TOKEN)
+# طباعة للتأكد في السجلات (Logs) - ستظهر لك إذا كانت المفاتيح مفقودة
+if not BOT_TOKEN:
+    print("❌ خطأ: BOT_TOKEN غير موجود في إعدادات Render!")
+if not GEMINI_KEY:
+    print("❌ خطأ: GEMINI_KEY غير موجود في إعدادات Render!")
 
-# إعداد الذكاء الاصطناعي
+bot = telebot.TeleBot(BOT_TOKEN)
 genai.configure(api_key=GEMINI_KEY)
 model = genai.GenerativeModel('gemini-pro')
 
-# --- ميزة الذكاء الاصطناعي ---
-@bot.message_handler(commands=['ai'])
-def ask_ai(message):
-    prompt = message.text.replace('/ai', '').strip()
-    if not prompt:
-        bot.reply_to(message, "🤖 أرسل سؤالك بعد الأمر، مثال: /ai كيف أتعلم البرمجة؟")
-        return
-    
-    sent_msg = bot.reply_to(message, "💭 جاري التفكير...")
+@bot.message_handler(func=lambda message: True)
+def chat(message):
     try:
-        response = model.generate_content(prompt)
-        bot.edit_message_text(response.text, message.chat.id, sent_msg.message_id)
-    except:
-        bot.edit_message_text("❌ عذراً، المحرك مشغول حالياً.", message.chat.id, sent_msg.message_id)
-
-# --- ميزة تحميل الفيديوهات ---
-@bot.message_handler(func=lambda m: 'tiktok.com' in m.text or 'youtube.com' in m.text)
-def handle_docs(message):
-    bot.reply_to(message, "⏳ جاري التحميل من السحاب... انتظر قليلاً")
-    try:
-        ydl_opts = {'outtmpl': 'video.mp4', 'quiet': True}
-        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-            ydl.download([message.text])
-        
-        with open('video.mp4', 'rb') as video:
-            bot.send_video(message.chat.id, video, caption="✅ تم التحميل بواسطة بوتك السحابي")
-        os.remove('video.mp4')
+        print(f"📩 استلمت رسالة: {message.text}") # للتأكد أن البوت يسمعك
+        response = model.generate_content(message.text)
+        bot.reply_to(message, response.text)
+        print("✅ تم إرسال الرد بنجاح")
     except Exception as e:
-        bot.reply_to(message, f"❌ حدث خطأ في التحميل: {str(e)}")
+        print(f"❌ خطأ أثناء الرد: {e}")
+        bot.reply_to(message, "عذراً، حدث خطأ فني أثناء معالجة طلبك.")
 
-# --- تشغيل البوت مع ميزة إعادة الاتصال التلقائي ---
-def start_bot():
-    while True:
-        try:
-            print("🚀 البوت يعمل الآن...")
-            bot.infinity_polling(timeout=60)
-        except:
-            time.sleep(10)
-
-if __name__ == "__main__":
-    start_bot()
+print("🚀 البوت يعمل الآن ومستعد لاستقبال الرسائل...")
+bot.polling(none_stop=True)
